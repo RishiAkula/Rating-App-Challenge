@@ -1,0 +1,210 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>Roxiler – Admin</title>
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <div class="container">
+      <div class="header">
+        <div>
+          <div class="title">Admin Console</div>
+          <div class="sub">Overview, users, create owners & stores</div>
+        </div>
+        <div class="nav">
+          <a href="/" class="btn btn-outline">Home</a>
+          <button id="btnLogout" class="btn">Log out</button>
+        </div>
+      </div>
+
+      <!-- STATS -->
+      <div class="card">
+        <h3>Overview</h3>
+        <div class="row">
+          <button id="btnDash" class="btn">View stats</button>
+          <span class="muted">Users · Stores · Ratings</span>
+        </div>
+        <pre class="pre" id="dashOut"></pre>
+      </div>
+
+      <!-- SEARCH USERS -->
+      <div class="card">
+        <h3>Find users</h3>
+        <div class="row">
+          <input id="q" class="input" placeholder="search by name, email or address" />
+          <select id="sort" class="input">
+            <option value="name">name</option><option value="email">email</option>
+            <option value="address">address</option><option value="role">role</option>
+            <option value="createdAt">created at</option>
+          </select>
+          <select id="dir" class="input">
+            <option value="asc">ascending</option><option value="desc">descending</option>
+          </select>
+          <button id="btnUsers" class="btn">Search</button>
+        </div>
+        <div id="usersWrap" class="card" style="overflow:auto;display:none">
+          <table class="table" id="usersTable"></table>
+        </div>
+        <pre class="pre" id="usersOut"></pre>
+      </div>
+
+      <!-- CREATE OWNER -->
+      <div class="card">
+        <h3>Create owner account</h3>
+        <div class="grid">
+          <div><label class="muted">Full name</label><input id="oname" class="input" placeholder="Owner full name" /></div>
+          <div>
+            <label class="muted">Email</label>
+            <div class="row">
+              <input id="oemail" class="input" placeholder="owner@example.com" />
+              <button id="btnFindOwner" class="btn btn-outline">Find owner by email</button>
+            </div>
+          </div>
+          <div><label class="muted">Password</label><input id="opass" class="input" placeholder="Min 8, 1 uppercase, 1 number, 1 symbol" /></div>
+          <div class="grid" style="grid-template-columns:1fr">
+            <label class="muted">Address (optional, ≤ 400 chars)</label>
+            <textarea id="oaddr" class="input" placeholder="Owner address (optional)"></textarea>
+          </div>
+          <div style="align-self:end" class="row">
+            <button id="btnCreateOwner" class="btn">Create owner</button>
+          </div>
+        </div>
+        <pre class="pre" id="ownerOut"></pre>
+        <p class="muted">After creation the Owner ID appears and is copied into the Store form.</p>
+      </div>
+
+      <!-- CREATE STORE -->
+      <div class="card">
+        <h3>Create store</h3>
+        <div class="grid">
+          <div><label class="muted">Store name (20–60)</label><input id="sname" class="input" placeholder="e.g. My Sample Store Name Long Enough" /></div>
+          <div><label class="muted">Store email</label><input id="semail" class="input" placeholder="store@example.com" /></div>
+          <div class="grid" style="grid-template-columns:1fr">
+            <label class="muted">Address (≤ 400 chars)</label>
+            <textarea id="saddr" class="input" placeholder="Full address"></textarea>
+          </div>
+          <div><label class="muted">Owner ID</label><input id="ownerId" class="input" placeholder="owner id to link store to" /></div>
+          <div style="align-self:end" class="row">
+            <button id="btnLoadOwners" class="btn btn-outline">Refresh owners list</button>
+            <button id="btnCreateStore" class="btn">Create store</button>
+          </div>
+        </div>
+
+        <div id="ownersWrap" class="card" style="overflow:auto;display:none">
+          <table class="table" id="ownersTable"></table>
+        </div>
+        <pre class="pre" id="storeOut"></pre>
+      </div>
+    </div>
+
+    <script type="module">
+      import { ensureRole, getJSON, postJSON, el, logout, toast } from "/utils.js";
+      await ensureRole("ADMIN");
+      el("btnLogout").onclick = logout;
+
+      // helpers
+      async function loadOwners(q = "") {
+        const url = q ? `/api/admin/owners?q=${encodeURIComponent(q)}` : "/api/admin/owners";
+        const rows = await getJSON(url); // no-cache GET
+        const table = el("ownersTable");
+        table.innerHTML = `<thead><tr><th>Name</th><th>Email</th><th>Address</th><th>ID</th></tr></thead>`;
+        const body = document.createElement("tbody");
+        rows.forEach(u => {
+          const tr = document.createElement("tr");
+          tr.innerHTML = `<td>${u.name}</td><td>${u.email}</td><td>${u.address || ""}</td><td><span class="kbd">${u.id}</span></td>`;
+          tr.style.cursor="pointer";
+          tr.onclick = () => { el("ownerId").value = u.id; el("oemail").value = u.email; toast("Owner selected", "ok"); };
+          body.appendChild(tr);
+        });
+        table.appendChild(body);
+        el("ownersWrap").style.display = "block";
+        return rows;
+      }
+
+      // stats
+      el("btnDash").onclick = async () => {
+        try { el("dashOut").textContent = JSON.stringify(await getJSON("/api/admin/dashboard"), null, 2); }
+        catch (e) { el("dashOut").textContent = String(e); }
+      };
+
+      // users search (general)
+      el("btnUsers").onclick = async () => {
+        const q   = encodeURIComponent(el("q").value.trim());
+        const sort= el("sort").value;
+        const dir = el("dir").value;
+        try {
+          const rows = await getJSON(`/api/admin/users?q=${q}&sort=${sort}&dir=${dir}`);
+          el("usersOut").textContent = "";
+          const table = el("usersTable");
+          table.innerHTML = `<thead><tr><th>Name</th><th>Email</th><th>Address</th><th>Role</th><th>ID</th></tr></thead>`;
+          const body = document.createElement("tbody");
+          rows.forEach(u => {
+            const tr = document.createElement("tr");
+            tr.innerHTML = `<td>${u.name}</td><td>${u.email}</td><td>${u.address}</td><td>${u.role}</td><td><span class="kbd">${u.id}</span></td>`;
+            tr.style.cursor="pointer";
+            tr.onclick = () => { el("ownerId").value = u.id; el("oemail").value = u.email; toast("Owner ID copied to form below","ok"); };
+            body.appendChild(tr);
+          });
+          table.appendChild(body);
+          el("usersWrap").style.display = "block";
+        } catch (e) {
+          el("usersOut").textContent = String(e);
+        }
+      };
+
+      // find owner by email (fresh fetch)
+      el("btnFindOwner").onclick = async () => {
+        const email = el("oemail").value.trim();
+        if (!email) { toast("Enter owner email", "warn"); return; }
+        try {
+          const rows = await loadOwners(email);
+          const exact = rows.find(r => r.email.toLowerCase() === email.toLowerCase());
+          if (exact) { el("ownerId").value = exact.id; toast("Owner found & selected", "ok"); }
+          else toast("No owner with that email", "warn");
+        } catch { toast("Failed to search owners", "err"); }
+      };
+
+      // create owner (then auto-select + refresh owners table filtered to new email)
+      el("btnCreateOwner").onclick = async () => {
+        const name = el("oname").value.trim();
+        const email = el("oemail").value.trim();
+        const password = el("opass").value;
+        const address = el("oaddr").value.trim();
+        try {
+          const owner = await postJSON("/api/admin/owners", { name, email, password, address });
+          el("ownerOut").textContent = JSON.stringify(owner, null, 2);
+          el("ownerId").value = owner.id; // link to store form
+          toast("Owner created", "ok");
+          await loadOwners(owner.email); // ensure the new owner appears immediately
+        } catch (e) {
+          el("ownerOut").textContent = String(e);
+          toast("Could not create owner", "err");
+        }
+      };
+
+      // refresh owners list (no-cache)
+      el("btnLoadOwners").onclick = async () => {
+        try { await loadOwners(); toast("Owners refreshed", "ok"); }
+        catch { toast("Failed to load owners", "err"); }
+      };
+
+      // create store
+      el("btnCreateStore").onclick = async () => {
+        const name = el("sname").value.trim();
+        const email= el("semail").value.trim();
+        const address = el("saddr").value.trim();
+        const ownerId = el("ownerId").value.trim();
+        try {
+          const created = await postJSON("/api/admin/stores", { name, email, address, ownerId });
+          el("storeOut").textContent = JSON.stringify(created, null, 2);
+          toast("Store created", "ok");
+        } catch (e) {
+          el("storeOut").textContent = String(e);
+          toast("Could not create store", "err");
+        }
+      };
+    </script>
+  </body>
+</html>

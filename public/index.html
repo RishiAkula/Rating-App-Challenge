@@ -1,0 +1,124 @@
+﻿<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>Roxiler – Sign in</title>
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <div class="container">
+      <div class="header">
+        <div>
+          <div class="title">Roxiler Demo</div>
+          <div class="sub">Simple store ratings — Admin · Owner · User</div>
+        </div>
+        <div class="nav">
+          <a class="btn btn-outline" href="/user.html">Browse Stores</a>
+          <a class="btn btn-outline" href="/owner.html">Owner Portal</a>
+          <a class="btn" href="/admin.html">Admin Console</a>
+        </div>
+      </div>
+
+      <div class="hero">
+        <h3 style="margin:0 0 8px">Welcome</h3>
+        <p class="muted" style="margin:0">
+          Sign in below. You’ll be redirected to the right place automatically.
+        </p>
+      </div>
+
+      <div class="card">
+        <h3>Server status</h3>
+        <div class="row">
+          <button class="btn" id="btnHealth">Check status</button>
+          <span class="muted">Makes sure the API is reachable</span>
+        </div>
+        <pre class="pre" id="healthOut"></pre>
+      </div>
+
+      <div class="card">
+        <h3>Sign in</h3>
+        <div class="grid">
+          <div>
+            <label class="muted">Email</label>
+            <input id="email" class="input" value="admin@example.com" />
+          </div>
+          <div>
+            <label class="muted">Password</label>
+            <input id="password" class="input" value="Admin@123" />
+          </div>
+          <div style="align-self:end">
+            <button class="btn" id="btnLogin">Continue</button>
+          </div>
+        </div>
+        <p class="muted" style="margin-top:8px">
+          Try: <span class="kbd">admin@example.com / Admin@123</span>,
+          <span class="kbd">owner@example.com / Owner@123</span>,
+          <span class="kbd">user1@example.com / User@1234!</span>
+        </p>
+        <div class="row" style="margin-top:8px">
+          <button class="btn btn-ghost" id="btnMe">Show my profile</button>
+          <button class="btn btn-outline" id="btnLogout">Log out</button>
+        </div>
+        <pre class="pre" id="loginOut"></pre>
+      </div>
+
+      <div class="card">
+        <h3>Features</h3>
+        <div class="grid">
+          <a class="btn" href="/signup.html">Create account</a>
+          <a class="card-link" href="/user.html">
+            <div style="font-weight:700">Browse Stores</div>
+            <div class="muted">Find stores and rate them</div>
+          </a>
+          <a class="card-link" href="/owner.html">
+            <div style="font-weight:700">Owner Portal</div>
+            <div class="muted">See your store’s ratings & average</div>
+          </a>
+          <a class="card-link" href="/admin.html">
+            <div style="font-weight:700">Admin Console</div>
+            <div class="muted">Stats, users & create stores</div>
+          </a>
+        </div>
+      </div>
+    </div>
+
+    <script type="module">
+      import { getJSON, postJSON, toast } from "/utils.js";
+      const $ = (id) => document.getElementById(id);
+      const fmt = (r, t) => r.status + " " + r.statusText + "\n" + t;
+
+      $("btnHealth").onclick = async () => {
+        const r = await fetch("/health", { credentials: "include" });
+        const t = await r.text();
+        $("healthOut").textContent = fmt(r, t);
+      };
+
+      $("btnLogin").onclick = async () => {
+        const email = $("email").value.trim();
+        const password = $("password").value;
+        try {
+          await postJSON("/api/auth/login", { email, password });
+          const me = await getJSON("/api/auth/me");
+          toast(`Welcome ${me.name || me.email}`, "ok");
+          if (me.role === "ADMIN") location.href = "/admin.html";
+          else if (me.role === "OWNER") location.href = "/owner.html";
+          else location.href = "/user.html";
+        } catch (e) {
+          $("loginOut").textContent = "Sign in failed:\n" + e;
+          toast("Sign in failed", "err");
+        }
+      };
+
+      $("btnMe").onclick = async () => {
+        try { $("loginOut").textContent = JSON.stringify(await getJSON("/api/auth/me"), null, 2); }
+        catch (e) { $("loginOut").textContent = String(e); }
+      };
+
+      $("btnLogout").onclick = async () => {
+        try { await postJSON("/api/auth/logout"); $("loginOut").textContent = "Logged out."; toast("Signed out","ok"); }
+        catch (e) { $("loginOut").textContent = String(e); toast("Could not sign out","err"); }
+      };
+    </script>
+  </body>
+</html>

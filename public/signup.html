@@ -1,0 +1,57 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>Create account</title>
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <div class="container">
+      <div class="header">
+        <div>
+          <div class="title">Create your account</div>
+          <div class="sub">You’ll sign up as <b>USER</b></div>
+        </div>
+        <div class="nav"><a class="btn btn-outline" href="/">Home</a></div>
+      </div>
+
+      <div class="card">
+        <div class="grid">
+          <div><label class="muted">Full name</label><input id="name" class="input" /></div>
+          <div><label class="muted">Email</label><input id="email" class="input" placeholder="you@example.com" /></div>
+          <div><label class="muted">Password</label><input id="password" class="input" placeholder="Min 8, 1 uppercase, 1 number, 1 symbol" /></div>
+          <div class="grid" style="grid-template-columns:1fr">
+            <label class="muted">Address (optional, ≤ 400)</label>
+            <textarea id="address" class="input"></textarea>
+          </div>
+          <div style="align-self:end" class="row">
+            <button id="btnRegister" class="btn">Create account</button>
+          </div>
+        </div>
+        <pre class="pre" id="out"></pre>
+      </div>
+    </div>
+
+    <script type="module">
+      import { postJSON } from "/utils.js";
+      const $ = (id) => document.getElementById(id);
+
+      document.getElementById("btnRegister").onclick = async () => {
+        const body = {
+          name: $("name").value.trim(),
+          email: $("email").value.trim(),
+          password: $("password").value,
+          address: $("address").value.trim(),
+        };
+        try {
+          const res = await postJSON("/api/auth/register", body);
+          $("out").textContent = JSON.stringify(res, null, 2);
+          setTimeout(() => (location.href = "/"), 1200);
+        } catch (e) {
+          $("out").textContent = String(e);
+        }
+      };
+    </script>
+  </body>
+</html>

@@ -1,0 +1,117 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>Roxiler – Browse Stores</title>
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <div class="container">
+      <div class="header">
+        <div>
+          <div class="title">Browse Stores</div>
+          <div class="sub">Find a store and leave a rating</div>
+        </div>
+        <div class="nav">
+          <a href="/" class="btn btn-outline">Home</a>
+          <button id="btnLogout" class="btn">Log out</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Find stores</h3>
+        <div class="row">
+          <input id="sq" class="input" placeholder="search by store name or email…" />
+          <button id="btnStores" class="btn">Search</button>
+        </div>
+        <div id="storesWrap" class="card" style="overflow:auto;display:none">
+          <table class="table" id="storesTable"></table>
+        </div>
+        <pre class="pre" id="storesOut"></pre>
+      </div>
+
+      <div class="card">
+        <h3>Rate a store</h3>
+        <div class="row">
+          <input id="storeId" class="input" placeholder="paste store ID from the table" style="min-width:320px" />
+          <input id="val" class="input" type="number" min="1" max="5" value="5" style="width:90px" />
+          <button id="btnRate" class="btn">Submit rating</button>
+        </div>
+        <pre class="pre" id="rateOut"></pre>
+      </div>
+
+      <div class="card">
+        <h3>My recent ratings</h3>
+        <div id="mineWrap" class="card" style="overflow:auto;display:none">
+          <table class="table" id="mineTable"></table>
+        </div>
+        <p class="muted">This fills automatically after a search—shows stores where you’ve rated.</p>
+      </div>
+    </div>
+
+    <script type="module">
+      import { ensureRole, getJSON, postJSON, el, logout, toast } from "/utils.js";
+      await ensureRole("USER");
+      el("btnLogout").onclick = logout;
+
+      let lastStores = [];
+
+      el("btnStores").onclick = async () => {
+        const q = encodeURIComponent(el("sq").value.trim());
+        try {
+          const rows = await getJSON(`/api/stores?q=${q}`);
+          lastStores = rows;
+          el("storesOut").textContent = "";
+          const table = el("storesTable");
+          table.innerHTML = `<thead><tr><th>Name</th><th>Address</th><th>Avg Rating</th><th>Your Rating</th><th>ID</th></tr></thead>`;
+          const body = document.createElement("tbody");
+          rows.forEach(s => {
+            const tr = document.createElement("tr");
+            tr.innerHTML = `<td>${s.name}</td><td>${s.address}</td><td>${s.overallRating ?? "-"}</td><td>${s.myRating ?? "-"}</td><td><span class="kbd">${s.id}</span></td>`;
+            tr.style.cursor="pointer";
+            tr.onclick = ()=> { el("storeId").value = s.id; toast("Store ID copied below","ok"); };
+            body.appendChild(tr);
+          });
+          table.appendChild(body);
+          el("storesWrap").style.display = "block";
+
+          // recent ratings (from the same list)
+          const mine = rows.filter(s => s.myRating != null);
+          if (mine.length) {
+            const mt = el("mineTable");
+            mt.innerHTML = `<thead><tr><th>Name</th><th>Your Rating</th><th>ID</th></tr></thead>`;
+            const mb = document.createElement("tbody");
+            mine.forEach(s=>{
+              const tr=document.createElement("tr");
+              tr.innerHTML = `<td>${s.name}</td><td>${s.myRating}</td><td><span class="kbd">${s.id}</span></td>`;
+              mb.appendChild(tr);
+            });
+            mt.appendChild(mb);
+            el("mineWrap").style.display = "block";
+          } else {
+            el("mineWrap").style.display = "none";
+          }
+
+        } catch (e) {
+          el("storesOut").textContent = String(e);
+        }
+      };
+
+      el("btnRate").onclick = async () => {
+        const storeId = el("storeId").value.trim();
+        const value = Number(el("val").value);
+        try {
+          const r = await postJSON("/api/ratings", { storeId, value });
+          el("rateOut").textContent = JSON.stringify(r, null, 2);
+          toast("Thanks for rating!", "ok");
+          // refresh current list to update "myRating"
+          if (lastStores.length) el("btnStores").click();
+        } catch (e) {
+          el("rateOut").textContent = String(e);
+          toast("Could not submit rating", "err");
+        }
+      };
+    </script>
+  </body>
+</html>

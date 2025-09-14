@@ -1,0 +1,111 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>Roxiler – Owner Portal</title>
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <div class="container">
+      <div class="header">
+        <div>
+          <div class="title">Owner Portal</div>
+          <div class="sub">See your store(s) and who rated them</div>
+        </div>
+        <div class="nav">
+          <a href="/" class="btn btn-outline">Home</a>
+          <button id="btnLogout" class="btn">Log out</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>My ratings (summary)</h3>
+        <div class="row">
+          <button id="btnSummary" class="btn">Show summary</button>
+          <span class="muted">Average & total per store</span>
+        </div>
+        <div id="sumWrap" class="card" style="overflow:auto;display:none">
+          <table class="table" id="sumTable"></table>
+        </div>
+        <pre class="pre" id="sumOut"></pre>
+      </div>
+
+      <div class="card">
+        <h3>My stores (details)</h3>
+        <div class="row">
+          <button id="btnStores" class="btn">Show store details</button>
+          <span class="muted">Each rating + rater info</span>
+        </div>
+        <div id="storesWrap" class="card" style="overflow:auto;display:none">
+          <table class="table" id="storesTable"></table>
+        </div>
+        <pre class="pre" id="storesOut"></pre>
+      </div>
+    </div>
+
+    <script type="module">
+      import { ensureRole, getJSON, el, logout } from "/utils.js";
+      await ensureRole("OWNER");
+      el("btnLogout").onclick = logout;
+
+      // Summary
+      el("btnSummary").onclick = async () => {
+        try {
+          const data = await getJSON("/api/owner/ratings");
+          el("sumOut").textContent = "";
+          const table = el("sumTable");
+          table.innerHTML = `<thead><tr><th>Store</th><th>Average</th><th>Total ratings</th></tr></thead>`;
+          const body = document.createElement("tbody");
+          if (!data.ratings.length) {
+            const tr = document.createElement("tr");
+            tr.innerHTML = `<td colspan="3">No stores found under your account.</td>`;
+            body.appendChild(tr);
+          } else {
+            data.ratings.forEach(r => {
+              const avg = r.average ?? "—";
+              const tr = document.createElement("tr");
+              tr.innerHTML = `<td>${r.store.name}</td><td>${avg}</td><td>${r.count}</td>`;
+              body.appendChild(tr);
+            });
+          }
+          table.appendChild(body);
+          el("sumWrap").style.display = "block";
+        } catch (e) {
+          el("sumOut").textContent = String(e);
+        }
+      };
+
+      // Detailed list
+      el("btnStores").onclick = async () => {
+        try {
+          const rows = await getJSON("/api/owner/stores");
+          el("storesOut").textContent = "";
+          const table = el("storesTable");
+          table.innerHTML = `<thead><tr><th>Store</th><th>Ratings</th></tr></thead>`;
+          const body = document.createElement("tbody");
+
+          if (!rows.length) {
+            const tr = document.createElement("tr");
+            tr.innerHTML = `<td colspan="2">You don't have any stores yet.</td>`;
+            body.appendChild(tr);
+          } else {
+            rows.forEach(s => {
+              const ratingsList = s.ratings.length
+                ? s.ratings.map(r => `${r.user?.name || "Unknown"} (${r.user?.email || ""}) — ${r.value}`).join("<br>")
+                : "<span class='muted'>No ratings yet</span>";
+              const tr = document.createElement("tr");
+              tr.innerHTML = `<td><div style="font-weight:700">${s.name}</div><div class="muted">${s.address}</div><div class="kbd">${s.id}</div></td><td>${ratingsList}</td>`;
+              body.appendChild(tr);
+            });
+          }
+
+          table.appendChild(body);
+          el("storesWrap").style.display = "block";
+        } catch (e) {
+          el("storesOut").textContent = String(e);
+        }
+      };
+    </script>
+  </body>
+</html>
